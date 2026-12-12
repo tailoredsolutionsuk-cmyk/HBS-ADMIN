@@ -1,6 +1,7 @@
 "use client";
 
 import { DragEvent, FormEvent, useEffect, useMemo, useState } from "react";
+import AutoTekBookings from "./auto-tek-bookings";
 import { groupTasksByClient } from "../../lib/crm/task-groups";
 
 type Client = { id: string; business_name: string; email: string | null; phone: string | null; website: string | null; domain: string | null; industry: string | null; status: string | null; portal_enabled: boolean; portal_email: string | null };
@@ -251,10 +252,12 @@ export default function CrmPanel({ mode, startCreate = 0, clientSection = "direc
   }), [data, query, taskClient, taskPriority, taskToday, taskView]);
   const taskGroups = useMemo(() => groupTasksByClient<Task>(data?.clients ?? [], filteredTasks, taskClient, query), [data?.clients, filteredTasks, taskClient, query]);
 
+  const bookingPanel = mode === "Clients" && !showingPipeline ? <AutoTekBookings /> : null;
   if (loading) return <section className="admin-panel admin-crm-loading" aria-busy="true"><span className="admin-loading-pulse" />Loading live CRM data…</section>;
-  if (!data) return <section className="admin-panel admin-crm-loading">{error || "The CRM is unavailable."}</section>;
+  if (!data) return <div className="admin-crm"><section className="admin-panel admin-crm-loading">{error || "The CRM is unavailable."}</section>{bookingPanel}</div>;
   return <div className="admin-crm">
     <section className="admin-welcome admin-crm-heading"><div><span className="admin-kicker">HBS business operations</span><h2>{showingPipeline && mode === "Clients" ? "Clients · Pipeline" : mode}</h2><p>{showingPipeline ? "Manage every opportunity from first contact to signed client." : mode === "Clients" ? "Manage client records and review every client website from one place." : "Organise work by client. Tick a task, then confirm it is done to save your update."}</p>{mode === "Clients" && <div className="admin-client-section-tabs" role="tablist" aria-label="Client workspace"><button type="button" role="tab" aria-selected={!showingPipeline} className={!showingPipeline ? "active" : ""} onClick={() => onClientSectionChange?.("directory")}>Client directory</button><button type="button" role="tab" aria-selected={showingPipeline} className={showingPipeline ? "active" : ""} onClick={() => onClientSectionChange?.("pipeline")}>Pipeline</button></div>}</div>{data.permissions.canEdit && <button className="admin-primary-button" onClick={() => { setTaskNotice(""); setFormOpen((open) => !open); }}>+ New {showingPipeline ? "lead" : mode === "Clients" ? "client" : "task"}</button>}</section>
+    {bookingPanel}
     {error && <p className="admin-crm-error" role="alert">{error}</p>}
     {mode === "Tasks" && taskNotice && <p className="admin-task-notice" role="status">{taskNotice}</p>}
     {mode !== "Tasks" && <section className="admin-stats admin-crm-stats"><article className="admin-stat-card"><span className="admin-stat-label">Clients</span><strong>{data?.metrics.clients ?? 0}</strong><small>Active records</small></article><article className="admin-stat-card"><span className="admin-stat-label">Open leads</span><strong>{data?.metrics.openLeads ?? 0}</strong><small>{money(data?.metrics.pipelineValue ?? 0)} total</small></article><article className="admin-stat-card"><span className="admin-stat-label">Weighted value</span><strong>{money(data?.metrics.weightedValue ?? 0)}</strong><small>Probability adjusted</small></article><article className="admin-stat-card"><span className="admin-stat-label">Overdue</span><strong>{data?.metrics.overdueFollowUps ?? 0}</strong><small>Follow-ups needing action</small></article></section>}

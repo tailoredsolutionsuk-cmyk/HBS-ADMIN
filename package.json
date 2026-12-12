@@ -14,6 +14,7 @@
   "dependencies": {
     "@ai-sdk/openai": "4.0.46",
     "@ai-sdk/react": "4.0.71",
+    "@neondatabase/serverless": "1.2.2",
     "@supabase/ssr": "0.12.4",
     "@supabase/supabase-js": "2.112.3",
     "@vercel/analytics": "2.0.1",
