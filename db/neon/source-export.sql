@@ -3,6 +3,7 @@
 -- Provision the hashed bridge key separately in hbs_private.crm_export_keys.
 create schema if not exists hbs_private;
 create table if not exists hbs_private.crm_export_keys (id boolean primary key default true check(id), key_hash text not null);
+alter table hbs_private.crm_export_keys enable row level security;
 revoke all on hbs_private.crm_export_keys from public,anon,authenticated;
 create or replace function public.hbs_crm_export(p_key text,p_after jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
