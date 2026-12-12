@@ -2,6 +2,7 @@ import { PerformanceTracking } from "./performance-tracking";
 import type { Metadata } from "next";
 import "./globals.css";
 import "./admin/admin.css";
+import "./admin/dashboard.css";
 
 export const metadata: Metadata = {
   title: "HBS Admin — Website operations",

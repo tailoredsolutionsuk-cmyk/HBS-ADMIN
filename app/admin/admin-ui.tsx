@@ -40,6 +40,7 @@ const navigation: { label: string; items: { label: AdminView; icon: IconName }[]
 ];
 
 type ShellProps = {
+  clients?: { id: string; business_name: string; status: string | null }[];
   activeView: AdminView;
   collapsed: boolean;
   mobileOpen: boolean;
@@ -52,7 +53,7 @@ type ShellProps = {
   children: ReactNode;
 };
 
-export function AdminShell({ activeView, collapsed, mobileOpen, connected, loading, onNavigate, onCreateTask, onToggleCollapsed, onToggleMobile, children }: ShellProps) {
+export function AdminShell({ clients = [], activeView, collapsed, mobileOpen, connected, loading, onNavigate, onCreateTask, onToggleCollapsed, onToggleMobile, children }: ShellProps) {
   const [navQuery, setNavQuery] = useState("");
   const [isMobile, setIsMobile] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -94,7 +95,7 @@ export function AdminShell({ activeView, collapsed, mobileOpen, connected, loadi
   const navigate = (view: AdminView) => {
     if (onNavigate(view) !== false) { setNavQuery(""); if (mobileOpen) onToggleMobile(); }
   };
-  return <main className={`admin-shell ${collapsed ? "sidebar-collapsed" : ""} ${mobileOpen ? "mobile-nav-open" : ""}`}>
+  return <main className={`admin-shell hbs-dashboard-theme ${collapsed ? "sidebar-collapsed" : ""} ${mobileOpen ? "mobile-nav-open" : ""}`}>
     <a className="admin-skip-link" href="#admin-main">Skip to workspace content</a>
     {mobileOpen ? <button className="admin-mobile-backdrop" tabIndex={-1} aria-label="Close navigation" onClick={onToggleMobile} /> : null}
     <aside ref={sidebarRef} className="admin-sidebar" inert={isMobile && !mobileOpen} aria-hidden={isMobile && !mobileOpen ? true : undefined} role={mobileOpen ? "dialog" : undefined} aria-modal={mobileOpen ? true : undefined} aria-label="Harley’s workspace navigation">
@@ -104,12 +105,13 @@ export function AdminShell({ activeView, collapsed, mobileOpen, connected, loadi
       <nav className="admin-nav" aria-label="Main sections">
         {groups.map((group) => <div className="admin-nav-group" key={group.label}><div className="admin-nav-label">{group.label}</div>{group.items.map((item) => <button key={item.label} title={collapsed ? item.label : adminViewHelp[item.label]} aria-label={item.label} className={`admin-nav-item ${activeView === item.label ? "active" : ""}`} aria-current={activeView === item.label ? "page" : undefined} onClick={() => navigate(item.label)}><Icon name={item.icon} /><span>{item.label}</span></button>)}</div>)}
         {!groups.length ? <p className="admin-nav-empty" role="status">No sections found.<button type="button" onClick={() => { setNavQuery(""); searchRef.current?.focus(); }}>Clear search</button></p> : null}
+        {!term && clients.length ? <div className="hbs-sidebar-clients"><div className="admin-nav-label">Your clients <span>{clients.length}</span></div>{clients.slice(0, 3).map((client) => <button key={client.id} className="hbs-sidebar-client" title={`Open client directory · ${client.business_name}`} onClick={() => navigate("Clients")}><span className="hbs-client-initial">{client.business_name.slice(0, 1).toUpperCase()}</span><span className="hbs-sidebar-client-name">{client.business_name}</span><span className={`hbs-client-dot ${client.status === "active" ? "active" : ""}`} aria-label={client.status || "Pending"} /></button>)}</div> : null}
       </nav>
       <div className="admin-sidebar-bottom"><div className="admin-profile"><span className="admin-profile-avatar">H</span><span className="admin-profile-copy"><strong>Harley</strong><small>Owner · Super admin</small></span><span className="admin-online-dot" title="Online" /></div></div>
     </aside>
     <section className="admin-content" inert={mobileOpen}>
       <header className="admin-topbar">
-        <div className="admin-topbar-title"><button className="admin-mobile-menu" onClick={onToggleMobile} aria-label="Open navigation" aria-expanded={mobileOpen}><Icon name="menu" /></button><div><h1>{activeView}</h1><p className="admin-page-description">{adminViewHelp[activeView]}</p></div></div>
+        <div className="admin-topbar-title"><button className="admin-mobile-menu" onClick={onToggleMobile} aria-label="Open navigation" aria-expanded={mobileOpen}><Icon name="menu" /></button><div className="hbs-header-identity"><span className="hbs-header-greeting">Welcome back, Harley</span><span className="hbs-header-divider" /><h1>{activeView}</h1></div></div>
         <div className="admin-topbar-actions"><span className={`admin-saved ${connected ? "connected" : ""}`}><i />{connected ? "Live data" : loading ? "Connecting…" : "Check connection"}</span>{onCreateTask ? <button className="admin-outline-button admin-global-task" type="button" onClick={onCreateTask}><Icon name="plus" size={16} />New task</button> : null}<a className="admin-outline-button" href="/portal" target="_blank" rel="noreferrer" aria-label="Open client portal in a new tab"><Icon name="external" size={14} /><span>Client portal</span></a><span className="admin-account-mark" title="Harley · Owner">H</span></div>
       </header>
       {children}
