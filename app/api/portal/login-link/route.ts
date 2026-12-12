@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { databaseServiceReady } from "../../../../lib/database/server";
 import { NextResponse, type NextRequest } from "next/server";
 import { portalService } from "../../../../lib/portal/server";
 import { normalisePortalEmail } from "../../../../lib/portal/validation";
@@ -9,7 +10,7 @@ const neutral = { message: "If portal access is enabled for that email, a six-di
 
 export async function POST(request: NextRequest) {
   if (request.headers.get("origin") !== request.nextUrl.origin) return NextResponse.json({ error: "Open the client portal to sign in." }, { status: 403 });
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  if (!databaseServiceReady()) {
     return NextResponse.json({ error: "Client sign-in is temporarily unavailable. Please contact HBS." }, { status: 503 });
   }
   const body = await request.json().catch(() => ({}));

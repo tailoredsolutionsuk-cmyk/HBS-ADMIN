@@ -1,0 +1,301 @@
+{
+  "source": "attzqiigxybufiglhalt",
+  "exportedAt": "2026-12-12T07:56:34.636011+00:00",
+  "tables": [
+    {
+      "name": "admin_assistant_conversations",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "admin_assistant_messages",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "admin_users",
+      "rows": 1,
+      "rls": true
+    },
+    {
+      "name": "ai_edit_turns",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "alert_events",
+      "rows": 26,
+      "rls": true
+    },
+    {
+      "name": "alert_rules",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "builder_generations",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "builder_jobs",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "builder_limits",
+      "rows": 2,
+      "rls": true
+    },
+    {
+      "name": "builder_metrics",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "builder_sites",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "builder_versions",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "checklist_items",
+      "rows": 41,
+      "rls": true
+    },
+    {
+      "name": "client_deploy_hooks",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "client_messages",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "client_portal_limits",
+      "rows": 6,
+      "rls": true
+    },
+    {
+      "name": "client_portal_users",
+      "rows": 1,
+      "rls": true
+    },
+    {
+      "name": "client_site_assets",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "client_site_code",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "client_site_code_versions",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "client_site_hosts",
+      "rows": 1,
+      "rls": true
+    },
+    {
+      "name": "client_sites",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "clients",
+      "rows": 6,
+      "rls": true
+    },
+    {
+      "name": "crm_activities",
+      "rows": 92,
+      "rls": true
+    },
+    {
+      "name": "crm_notes",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "crm_outreach_events",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "crm_received_payments",
+      "rows": 4,
+      "rls": true
+    },
+    {
+      "name": "google_calendar_connections",
+      "rows": 1,
+      "rls": true
+    },
+    {
+      "name": "google_sheets_connections",
+      "rows": 1,
+      "rls": true
+    },
+    {
+      "name": "google_sheets_outreach_imports",
+      "rows": 41,
+      "rls": true
+    },
+    {
+      "name": "jarvis_actions",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "jarvis_conversation_knowledge",
+      "rows": 2,
+      "rls": true
+    },
+    {
+      "name": "jarvis_conversations",
+      "rows": 1,
+      "rls": true
+    },
+    {
+      "name": "jarvis_messages",
+      "rows": 2,
+      "rls": true
+    },
+    {
+      "name": "lead_generator_profiles",
+      "rows": 1,
+      "rls": true
+    },
+    {
+      "name": "leads",
+      "rows": 41,
+      "rls": true
+    },
+    {
+      "name": "login_events",
+      "rows": 52,
+      "rls": true
+    },
+    {
+      "name": "mechanic_bookings",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "onboarding_events",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "onboarding_projects",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "orders",
+      "rows": 1,
+      "rls": true
+    },
+    {
+      "name": "outlook_calendar_connections",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "page_views",
+      "rows": 680,
+      "rls": true
+    },
+    {
+      "name": "portal_access_links",
+      "rows": 4,
+      "rls": true
+    },
+    {
+      "name": "portal_accounts",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "portal_calendar_events",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "portal_calendar_feeds",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "portal_email_codes",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "portal_integrations",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "portal_oauth_states",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "portal_sales_deals",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "portal_workspace_profiles",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "portal_workspace_records",
+      "rows": 0,
+      "rls": true
+    },
+    {
+      "name": "project_activity_events",
+      "rows": 89,
+      "rls": true
+    },
+    {
+      "name": "project_activity_sources",
+      "rows": 2,
+      "rls": true
+    },
+    {
+      "name": "trend_searches",
+      "rows": 0,
+      "rls": true
+    }
+  ],
+  "functions": [
+    "builder_rate_limit",
+    "onboarding_mutate",
+    "update_updated_at_column",
+    "builder_snapshot",
+    "convert_lead_to_client",
+    "builder_claim_job",
+    "builder_count_view",
+    "client_portal_rate_limit",
+    "protect_client_portal_access",
+    "record_client_portal_login",
+    "crm_validate_outreach_sequence",
+    "crm_outreach_dashboard"
+  ],
+  "identities": 3
+}

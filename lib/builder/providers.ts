@@ -18,7 +18,7 @@ export function assertTargets(id: string, target: Targets, adminRepo: string, ad
   if (!target.repo_id || !target.project_id || !target.repo_owner || target.repo_name !== name || protectedRepos.includes(target.repo_name.toLowerCase()) || protectedProjects.includes(target.project_id)) throw new BuilderError('Isolation check failed. No repository or deployment was changed.', 409);
 }
 export function providerReadiness() {
-  const required = ['GITHUB_TOKEN', 'GITHUB_OWNER', 'GITHUB_ADMIN_REPO', 'VERCEL_TOKEN', 'VERCEL_TEAM_ID', 'VERCEL_ADMIN_PROJECT_ID', 'SUPABASE_SERVICE_ROLE_KEY'];
+  const required = ['GITHUB_TOKEN', 'GITHUB_OWNER', 'GITHUB_ADMIN_REPO', 'VERCEL_TOKEN', 'VERCEL_TEAM_ID', 'VERCEL_ADMIN_PROJECT_ID', process.env.CRM_DATABASE_PROVIDER === 'neon' ? 'HBS_CRM_DATABASE_URL' : 'SUPABASE_SERVICE_ROLE_KEY'];
   const missing = required.filter(key => !process.env[key]);
   return { configured: missing.length === 0, missing };
 }

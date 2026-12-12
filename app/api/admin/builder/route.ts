@@ -6,6 +6,7 @@ import { domainName } from '../../../../lib/builder/public-model.ts';
 import { assertIdle, enqueue, runJobs, type JobKind } from '../../../../lib/builder/jobs';
 import { builderModel, generationInput } from '../../../../lib/builder/ai';
 import { createClient } from '../../../../lib/supabase/server';
+import { databaseServiceReady } from '../../../../lib/database/server';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -20,7 +21,7 @@ function startWorker(owner:string) {
 export async function GET(request: Request) {
   try {
     const owner = await builderUser();
-    const readiness={...providerReadiness(),aiModel:process.env.BUILDER_AI_MODEL||'openai/gpt-5.4-mini',backgroundRecovery:(process.env.CRON_SECRET?.length||0)>=32,contactForms:(process.env.BUILDER_FORM_SECRET?.length||0)>=32,databaseReady:Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY&&process.env.NEXT_PUBLIC_SUPABASE_URL),aiReady:Boolean(process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN)};
+    const readiness={...providerReadiness(),aiModel:process.env.BUILDER_AI_MODEL||'openai/gpt-5.4-mini',backgroundRecovery:(process.env.CRON_SECRET?.length||0)>=32,contactForms:(process.env.BUILDER_FORM_SECRET?.length||0)>=32,databaseReady:databaseServiceReady(),aiReady:Boolean(process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN)};
     if(!readiness.databaseReady&&!new URL(request.url).search) return json({sites:[],clients:[],readiness});
     await rateLimit(owner, 'read', 120);
     const generationId = new URL(request.url).searchParams.get('generation');

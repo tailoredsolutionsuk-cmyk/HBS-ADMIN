@@ -1,4 +1,4 @@
 {
   "framework": "nextjs",
-  "crons": [{ "path": "/api/cron/builder", "schedule": "0 4 * * *" }]
+  "crons": [{ "path": "/api/cron/builder", "schedule": "0 4 * * *" }, { "path": "/api/cron/website-sync", "schedule": "5 4 * * *" }]
 }
