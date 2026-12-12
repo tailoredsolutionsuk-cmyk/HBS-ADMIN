@@ -3,6 +3,7 @@ import { createClient } from "../../../../lib/supabase/server";
 import { summarizeClientAnalytics, type ClientPageView } from "../../../../lib/crm/client-analytics";
 import { portalService } from "../../../../lib/portal/server";
 import { normalisePortalEmail } from "../../../../lib/portal/validation";
+import { syncWebsiteData } from "../../../../lib/database/website-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,8 @@ export async function GET() {
   const auth = await getAdmin();
   if ("error" in auth) return auth.error;
   const { supabase, admin } = auth;
+  // Keep the CRM usable during a source outage; integration health records the error.
+  await syncWebsiteData().catch(()=>{});
 
   const analyticsSince = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const service = portalService();

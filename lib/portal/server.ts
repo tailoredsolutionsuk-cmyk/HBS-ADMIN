@@ -1,13 +1,11 @@
 import "server-only";
-import { createClient as createServiceClient } from "@supabase/supabase-js";
+import { createServiceDatabase, databaseServiceReady } from "../database/server";
+import { syncNeonIdentity } from "../database/neon-transport";
 import { createClient } from "../supabase/server";
 import { normalisePortalEmail } from "./validation";
 
 export function portalService() {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("PORTAL_NOT_CONFIGURED");
-  return createServiceClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  return createServiceDatabase();
 }
 
 export async function recordPortalLogin(userId: string, clientId: string, email: string) {
@@ -17,11 +15,12 @@ export async function recordPortalLogin(userId: string, clientId: string, email:
 }
 
 export async function portalAccount() {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
+  if (!databaseServiceReady()) return null;
   const auth = await createClient();
   const { data, error } = await auth.auth.getUser();
   const email = normalisePortalEmail(data.user?.email);
   if (error || !data.user || !email) return null;
+  await syncNeonIdentity(data.user);
 
   const db = portalService();
   const membershipResult = await db.from("client_portal_users").select("client_id,disabled").eq("user_id", data.user.id).maybeSingle();

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "../supabase/server";
 import { portalService } from "../portal/server";
+import { databaseServiceReady } from "../database/server";
 import { OnboardingError, record } from "./model";
 export const PROJECT_COLUMNS = "id,client_id,name,service,target_date,status,brief,revision,review_note,created_at,updated_at";
 export async function mutationLimit(db: SupabaseClient, user: string) {
@@ -11,7 +12,7 @@ export async function mutationLimit(db: SupabaseClient, user: string) {
   if (!data) throw new OnboardingError("Too many updates. Please wait a minute before retrying.", 429);
 }
 export async function onboardingAdmin() {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new OnboardingError("Onboarding database connection is not configured.", 503);
+  if (!databaseServiceReady()) throw new OnboardingError("Onboarding database connection is not configured.", 503);
   const auth = await createClient();
   const { data, error } = await auth.auth.getUser();
   if (error || !data.user) throw new OnboardingError("Please sign in to HBS Admin.", 401);

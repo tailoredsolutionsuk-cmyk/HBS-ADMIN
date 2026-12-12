@@ -1,4 +1,4 @@
-import { createClient as serviceClient } from '@supabase/supabase-js';
+import { createServiceDatabase, databaseServiceReady } from '../database/server';
 import { createClient } from '../supabase/server';
 import { BuilderError, resourceName, type Targets } from './providers.ts';
 import type { SiteDocument } from './model.ts';
@@ -13,8 +13,8 @@ export async function builderUser() {
   return data.user.id;
 }
 export function builderDB() {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new BuilderError('Website database setup required: add SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL to hbs-admin in Vercel, then redeploy. Never use a NEXT_PUBLIC_ prefix for the service-role key.', 503);
-  return serviceClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (!databaseServiceReady()) throw new BuilderError('The CRM database connection needs server-side setup in Vercel, followed by a redeploy.', 503);
+  return createServiceDatabase();
 }
 export async function ownedSite(id: string, owner: string): Promise<BuilderSite> {
   resourceName(id);
