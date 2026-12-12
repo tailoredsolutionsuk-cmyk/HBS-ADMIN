@@ -36,7 +36,8 @@ for (const table of snapshot.tables) {
 const after = [];
 for (const c of [...snapshot.constraints].sort((a,b)=>Number(a.type==='f')-Number(b.type==='f'))) after.push(`alter table public.${qi(c.table)} add constraint ${qi(c.name)} ${c.definition}`);
 for (const i of snapshot.indexes) after.push(i.definition);
-for (const f of snapshot.functions.filter(f => f.name !== 'rls_auto_enable')) after.push(f.definition);
+const portableFunctions=snapshot.functions.filter(f => !['rls_auto_enable','hbs_crm_export'].includes(f.name));
+for (const f of portableFunctions) after.push(f.definition);
 // This website-only trigger sends a Make notification. It stays on the source
 // website database; copying it into a preview would duplicate external sends.
 for (const trigger of snapshot.triggers.filter(t=>t.name!=='mechanic_bookings_to_make')) after.push(trigger.definition);
@@ -49,7 +50,7 @@ after.push(`grant usage on schema public to authenticated`, `grant select,insert
 after.push(`create schema if not exists crm`, `create table if not exists crm.website_sync_state(id boolean primary key default true check(id),cursor jsonb not null default '{}',lease uuid,lease_until timestamptz,last_success timestamptz,last_error text)`, `insert into crm.website_sync_state(id) values(true) on conflict do nothing`, `alter sequence public.page_views_id_seq increment -1 minvalue -2147483648 maxvalue -1 start -1 restart -1`);
 mkdirSync('db/neon', { recursive: true });
 writeFileSync('db/neon/schema.sql', '-- HBS Admin schema snapshot; no customer records or credentials. Auth remains in Supabase.\n' + [...statements, ...after].join(';\n') + ';\n');
-const manifest = { source: snapshot.source, exportedAt: snapshot.exported_at, tables: snapshot.tables.map(t => ({ name: t.name, rows: t.rows.length, rls: t.rls })), functions: snapshot.functions.filter(f => f.name !== 'rls_auto_enable').map(f=>f.name), identities: snapshot.identities.length };
+const manifest = { source: snapshot.source, exportedAt: snapshot.exported_at, tables: snapshot.tables.map(t => ({ name: t.name, rows: t.rows.length, rls: t.rls })), functions: portableFunctions.map(f=>f.name), identities: snapshot.identities.length };
 writeFileSync('db/neon/migration-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
 console.log(JSON.stringify({ tables: snapshot.tables.length, rows: snapshot.tables.reduce((sum,t)=>sum+t.rows.length,0), functions: manifest.functions.length, identities: snapshot.identities.length, mode }));
 if (mode === 'plan') process.exit(0);

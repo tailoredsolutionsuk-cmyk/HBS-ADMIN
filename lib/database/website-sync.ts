@@ -41,3 +41,9 @@ export async function syncWebsiteData() {
   pending ??= sync().finally(()=>{pending=undefined;});
   return pending;
 }
+export async function websiteSyncHealth() {
+  if(!usesNeon() || !process.env.HBS_WEBSITE_SYNC_KEY) return {configured:false,ready:false,lastSuccess:null,error:null};
+  const sql=neon(process.env.HBS_CRM_DATABASE_URL!);
+  const [state]=await sql`select last_success,last_error from crm.website_sync_state where id=true`;
+  return {configured:true,ready:Boolean(state?.last_success&&!state?.last_error),lastSuccess:state?.last_success||null,error:state?.last_error||null};
+}
