@@ -22,7 +22,8 @@ try {
   const denied=await outsider.from('clients').select('id'); check(denied); assert.deepEqual(denied.data,[]);
   const forbidden=await outsider.from('checklist_items').insert({id:taskId,title:'Must be denied'}).select('id');
   assert.ok(forbidden.error); assert.equal(forbidden.error.code,'42501');
-  const created=await admin.from('checklist_items').insert({id:taskId,client_id:clients.data![0].id,title:'Neon preview verification'}).select('id,title,status,done').single(); check(created);
+  const created=await admin.from('checklist_items').insert({id:taskId,client_id:clients.data![0].id,title:'Neon preview verification',due_date:'2026-12-12'}).select('id,title,status,done,due_date').single(); check(created);
+  assert.equal(created.data?.due_date,'2026-12-12');
   assert.equal(created.data?.status,'todo'); assert.equal(created.data?.done,false);
   const completed=await admin.from('checklist_items').update({done:true,status:'done'}).eq('id',taskId).select('done,status').single(); check(completed); assert.equal(completed.data?.done,true);
   const head=await admin.from('checklist_items').select('id',{count:'exact',head:true}).eq('id',taskId); check(head); assert.equal(head.count,1);
