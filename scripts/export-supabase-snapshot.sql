@@ -6,7 +6,7 @@ select jsonb_build_object(
    'name',c.relname,'rls',c.relrowsecurity,'force_rls',c.relforcerowsecurity,
    'columns',(select jsonb_agg(jsonb_build_object('name',a.attname,'type',format_type(a.atttypid,a.atttypmod),'default',pg_get_expr(d.adbin,d.adrelid),'identity',a.attidentity,'generated',a.attgenerated,'not_null',a.attnotnull) order by a.attnum)
      from pg_attribute a left join pg_attrdef d on d.adrelid=a.attrelid and d.adnum=a.attnum where a.attrelid=c.oid and a.attnum>0 and not a.attisdropped),
-   'rows',(select data::jsonb from xmltable('/table/row' passing query_to_xml(format('select coalesce(jsonb_agg(to_jsonb(r)),''[]''::jsonb)::text as data from public.%I r',c.relname),false,true,'') columns data text path 'data'))
+   'rows',(select data::jsonb from xmltable('/row' passing query_to_xml(format('select coalesce(jsonb_agg(to_jsonb(r)),''[]''::jsonb)::text as data from public.%I r',c.relname),false,true,'') columns data text path 'data'))
  ) order by c.relname) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'),
  'enums',(select coalesce(jsonb_agg(to_jsonb(e)),'[]'::jsonb) from (select t.typname as name,array_agg(e.enumlabel order by e.enumsortorder) as labels from pg_type t join pg_enum e on e.enumtypid=t.oid join pg_namespace n on n.oid=t.typnamespace where n.nspname='public' group by t.typname) e),
  'sequences',(select coalesce(jsonb_agg(to_jsonb(s)),'[]'::jsonb) from pg_sequences s where schemaname='public'),

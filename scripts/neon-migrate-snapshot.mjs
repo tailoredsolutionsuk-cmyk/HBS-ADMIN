@@ -7,6 +7,7 @@ const mode = process.argv[3] || 'plan';
 if (!input) throw new Error('Pass the private source CSV path. Never commit the CSV.');
 const snapshot = JSON.parse(parse(readFileSync(input, 'utf8'), { columns: true })[0].hbs_snapshot);
 if (snapshot.source !== 'attzqiigxybufiglhalt') throw new Error('Unexpected source database');
+if (!snapshot.tables?.length || snapshot.tables.some(t=>!Array.isArray(t.rows))) throw new Error('Snapshot is missing table records; export was left unused.');
 const qi = (s) => '"' + s.replaceAll('"', '""') + '"';
 const literal = (s) => "'" + s.replaceAll("'", "''") + "'";
 const statements = [
