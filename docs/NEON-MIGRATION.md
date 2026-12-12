@@ -1,5 +1,20 @@
 # HBS Admin database migration
 
+## Verified cutover preparation (12 December 2026)
+
+The final source snapshot contains 56 tables and 1,098 records. Its complete
+stored contents were restored and matched on production branch
+`br-plain-lab-bj2mpv0b`; 36 existing imported booking records were preserved.
+Owner, outsider and client row-level access checks passed on that branch.
+The authenticated preview verified overview, task creation/completion and completed
+dates, client analytics, outreach controls, sales including four received payments,
+builder readiness, saved JARVIS conversations and unauthorised portal rejection.
+The temporary preview task was removed and business records reconciled to the backup.
+SQL dates are encoded by Postgres JSON to preserve the previous API format.
+The deployment also provisions an internal analytics/form signing secret because
+the new Vercel project has no old service-role secret to use as a hashing salt.
+External integration secrets still require separate recovery as described below.
+
 HBS Admin uses a dedicated Neon Free project, `autumn-grass-86198710` (London).
 The marketing website remains on Supabase project `attzqiigxybufiglhalt`.
 Existing Supabase Auth users, credentials and sessions remain the login authority.

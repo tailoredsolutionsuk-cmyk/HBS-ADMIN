@@ -317,102 +317,6 @@ CREATE INDEX idx_site_code_versions_client ON public.client_site_code_versions U
 CREATE UNIQUE INDEX crm_outreach_events_booking_idx ON public.crm_outreach_events USING btree (lead_id) WHERE ((event_type = 'meeting_booked'::text) AND (voided_at IS NULL));
 CREATE INDEX jarvis_messages_conversation_id_idx ON public.jarvis_messages USING btree (conversation_id, id DESC);
 CREATE INDEX page_views_timestamp_idx ON public.page_views USING btree ("timestamp" DESC);
-CREATE OR REPLACE FUNCTION public.update_updated_at_column()
- RETURNS trigger
- LANGUAGE plpgsql
- SET search_path TO 'public'
-AS $function$
-BEGIN
-    NEW.updated_at = NOW();
-    RETURN NEW;
-END;
-$function$
-;
-CREATE OR REPLACE FUNCTION public.convert_lead_to_client(p_lead_id uuid)
- RETURNS text
- LANGUAGE plpgsql
- SET search_path TO ''
-AS $function$
-declare
-  v_lead public.leads%rowtype;
-  v_client_id text;
-begin
-  if not exists (
-    select 1
-    from public.admin_users
-    where user_id = (select auth.uid())
-      and role in ('owner', 'admin', 'editor')
-  ) then
-    raise exception 'ADMIN_ACCESS_REQUIRED' using errcode = '42501';
-  end if;
-
-  select *
-  into v_lead
-  from public.leads
-  where id = p_lead_id
-  for update;
-
-  if not found then
-    raise exception 'LEAD_NOT_FOUND' using errcode = 'P0002';
-  end if;
-
-  if v_lead.converted_business_id is not null then
-    return v_lead.converted_business_id;
-  end if;
-
-  v_client_id := 'client-' || gen_random_uuid()::text;
-
-  insert into public.clients (
-    id, business_name, short_name, email, phone, website, domain, industry,
-    account_manager, description, source_lead_id, status, crm_enabled, updated_at
-  )
-  values (
-    v_client_id,
-    v_lead.business_name,
-    v_lead.business_name,
-    nullif(v_lead.email, ''),
-    nullif(v_lead.phone, ''),
-    coalesce(nullif(v_lead.current_website, ''), nullif(v_lead.website_url, '')),
-    nullif(regexp_replace(coalesce(nullif(v_lead.current_website, ''), nullif(v_lead.website_url, '')), '^https?://(www\.)?|/.*$', '', 'gi'), ''),
-    v_lead.industry,
-    v_lead.assigned_to,
-    coalesce(v_lead.business_description, v_lead.help_needed),
-    v_lead.id,
-    'active',
-    true,
-    now()
-  );
-
-  update public.leads
-  set status = 'Won',
-      probability = 100,
-      won_at = coalesce(won_at, now()),
-      converted_business_id = v_client_id,
-      converted_at = now(),
-      stage_changed_at = now(),
-      updated_at = now()
-  where id = p_lead_id;
-
-  return v_client_id;
-end;
-$function$
-;
-CREATE OR REPLACE FUNCTION public.builder_snapshot()
- RETURNS trigger
- LANGUAGE plpgsql
- SET search_path TO ''
-AS $function$
-begin
- if TG_OP = 'INSERT' then
-   insert into public.builder_versions(site_id,revision,document,label) values (NEW.id,NEW.revision,NEW.draft,'Initial website');
- elsif NEW.revision <> OLD.revision then
-   if NEW.revision <> OLD.revision + 1 then raise exception 'Invalid revision'; end if;
-   insert into public.builder_versions(site_id,revision,document) values (NEW.id,NEW.revision,NEW.draft);
- end if;
- return NEW;
-end;
-$function$
-;
 CREATE OR REPLACE FUNCTION public.builder_rate_limit(p_key text, p_limit integer, p_seconds integer)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -425,67 +329,6 @@ begin
  hits=case when public.builder_limits.bucket=excluded.bucket then public.builder_limits.hits+1 else 1 end
  returning hits into total;
  return total <= p_limit;
-end;
-$function$
-;
-CREATE OR REPLACE FUNCTION public.builder_claim_job(p_token uuid, p_owner uuid DEFAULT NULL::uuid)
- RETURNS SETOF builder_jobs
- LANGUAGE plpgsql
- SET search_path TO ''
-AS $function$
-begin
- -- A crashed AI call is NOT repeated: it may already have incurred a charge.
- update public.builder_jobs set status='failed',progress='Needs attention',error='Worker stopped. Your draft is safe. Review history before retrying.',lease_token=null,lease_until=null
- where status='running' and lease_until < now() and (kind='ai' or attempts >= 3)
- and (p_owner is null or owner_id=p_owner);
- return query
- update public.builder_jobs set status='running',lease_token=p_token,lease_until=now()+interval '6 minutes',
- attempts=attempts+case when status='waiting' then 0 else 1 end,updated_at=now()
- where id=(select id from public.builder_jobs
-   where ((status in ('queued','waiting') and available_at<=now()) or (status='running' and lease_until<now()))
-   and (p_owner is null or owner_id=p_owner)
-   order by available_at,created_at for update skip locked limit 1)
- returning *;
-end;
-$function$
-;
-CREATE OR REPLACE FUNCTION public.builder_count_view(p_site uuid, p_page text)
- RETURNS void
- LANGUAGE sql
- SET search_path TO ''
-AS $function$
- insert into public.builder_metrics(site_id,day,page,views) values(p_site,current_date,p_page,1)
- on conflict(site_id,day,page) do update set views=public.builder_metrics.views+1;
-$function$
-;
-CREATE OR REPLACE FUNCTION public.client_portal_rate_limit(p_key text, p_limit integer, p_seconds integer)
- RETURNS boolean
- LANGUAGE plpgsql
- SET search_path TO ''
-AS $function$
-declare current_bucket bigint := floor(extract(epoch from now()) / p_seconds); total integer;
-begin
-  if p_limit < 1 or p_seconds < 1 then return false; end if;
-  insert into public.client_portal_limits(key,bucket,hits) values(p_key,current_bucket,1)
-  on conflict(key) do update set bucket=excluded.bucket,
-    hits=case when public.client_portal_limits.bucket=excluded.bucket then public.client_portal_limits.hits+1 else 1 end
-  returning hits into total;
-  return total <= p_limit;
-end;
-$function$
-;
-CREATE OR REPLACE FUNCTION public.protect_client_portal_access()
- RETURNS trigger
- LANGUAGE plpgsql
- SET search_path TO ''
-AS $function$
-begin
-  if (new.portal_enabled is distinct from old.portal_enabled
-      or new.portal_email is distinct from old.portal_email)
-     and coalesce(auth.role(), '') <> 'service_role' then
-    raise exception 'Portal access must be changed through the protected admin endpoint';
-  end if;
-  return new;
 end;
 $function$
 ;
@@ -606,6 +449,163 @@ begin
   return v_project;
 end $function$
 ;
+CREATE OR REPLACE FUNCTION public.update_updated_at_column()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.builder_snapshot()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+ if TG_OP = 'INSERT' then
+   insert into public.builder_versions(site_id,revision,document,label) values (NEW.id,NEW.revision,NEW.draft,'Initial website');
+ elsif NEW.revision <> OLD.revision then
+   if NEW.revision <> OLD.revision + 1 then raise exception 'Invalid revision'; end if;
+   insert into public.builder_versions(site_id,revision,document) values (NEW.id,NEW.revision,NEW.draft);
+ end if;
+ return NEW;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.convert_lead_to_client(p_lead_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare
+  v_lead public.leads%rowtype;
+  v_client_id text;
+begin
+  if not exists (
+    select 1
+    from public.admin_users
+    where user_id = (select auth.uid())
+      and role in ('owner', 'admin', 'editor')
+  ) then
+    raise exception 'ADMIN_ACCESS_REQUIRED' using errcode = '42501';
+  end if;
+
+  select *
+  into v_lead
+  from public.leads
+  where id = p_lead_id
+  for update;
+
+  if not found then
+    raise exception 'LEAD_NOT_FOUND' using errcode = 'P0002';
+  end if;
+
+  if v_lead.converted_business_id is not null then
+    return v_lead.converted_business_id;
+  end if;
+
+  v_client_id := 'client-' || gen_random_uuid()::text;
+
+  insert into public.clients (
+    id, business_name, short_name, email, phone, website, domain, industry,
+    account_manager, description, source_lead_id, status, crm_enabled, updated_at
+  )
+  values (
+    v_client_id,
+    v_lead.business_name,
+    v_lead.business_name,
+    nullif(v_lead.email, ''),
+    nullif(v_lead.phone, ''),
+    coalesce(nullif(v_lead.current_website, ''), nullif(v_lead.website_url, '')),
+    nullif(regexp_replace(coalesce(nullif(v_lead.current_website, ''), nullif(v_lead.website_url, '')), '^https?://(www\.)?|/.*$', '', 'gi'), ''),
+    v_lead.industry,
+    v_lead.assigned_to,
+    coalesce(v_lead.business_description, v_lead.help_needed),
+    v_lead.id,
+    'active',
+    true,
+    now()
+  );
+
+  update public.leads
+  set status = 'Won',
+      probability = 100,
+      won_at = coalesce(won_at, now()),
+      converted_business_id = v_client_id,
+      converted_at = now(),
+      stage_changed_at = now(),
+      updated_at = now()
+  where id = p_lead_id;
+
+  return v_client_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.builder_claim_job(p_token uuid, p_owner uuid DEFAULT NULL::uuid)
+ RETURNS SETOF builder_jobs
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+ -- A crashed AI call is NOT repeated: it may already have incurred a charge.
+ update public.builder_jobs set status='failed',progress='Needs attention',error='Worker stopped. Your draft is safe. Review history before retrying.',lease_token=null,lease_until=null
+ where status='running' and lease_until < now() and (kind='ai' or attempts >= 3)
+ and (p_owner is null or owner_id=p_owner);
+ return query
+ update public.builder_jobs set status='running',lease_token=p_token,lease_until=now()+interval '6 minutes',
+ attempts=attempts+case when status='waiting' then 0 else 1 end,updated_at=now()
+ where id=(select id from public.builder_jobs
+   where ((status in ('queued','waiting') and available_at<=now()) or (status='running' and lease_until<now()))
+   and (p_owner is null or owner_id=p_owner)
+   order by available_at,created_at for update skip locked limit 1)
+ returning *;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.builder_count_view(p_site uuid, p_page text)
+ RETURNS void
+ LANGUAGE sql
+ SET search_path TO ''
+AS $function$
+ insert into public.builder_metrics(site_id,day,page,views) values(p_site,current_date,p_page,1)
+ on conflict(site_id,day,page) do update set views=public.builder_metrics.views+1;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.client_portal_rate_limit(p_key text, p_limit integer, p_seconds integer)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare current_bucket bigint := floor(extract(epoch from now()) / p_seconds); total integer;
+begin
+  if p_limit < 1 or p_seconds < 1 then return false; end if;
+  insert into public.client_portal_limits(key,bucket,hits) values(p_key,current_bucket,1)
+  on conflict(key) do update set bucket=excluded.bucket,
+    hits=case when public.client_portal_limits.bucket=excluded.bucket then public.client_portal_limits.hits+1 else 1 end
+  returning hits into total;
+  return total <= p_limit;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.protect_client_portal_access()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  if (new.portal_enabled is distinct from old.portal_enabled
+      or new.portal_email is distinct from old.portal_email)
+     and coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Portal access must be changed through the protected admin endpoint';
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.record_client_portal_login(p_user_id uuid, p_client_id text, p_email text, p_event_id uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -624,6 +624,31 @@ begin
     login_count = public.client_portal_users.login_count + 1;
   insert into public.project_activity_events(source, external_id, project_name, client_id, action, summary, actor, occurred_at)
   values('portal', 'login:' || p_event_id::text, 'Client portal', p_client_id, 'client_login', 'Client signed in to the portal', p_email, v_now);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.crm_validate_outreach_sequence()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare started timestamptz; next_step integer;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(new.lead_id::text,0));
+  if new.sequence_step is null or exists(select 1 from public.crm_outreach_events where id=new.id) then return new; end if;
+  select min(occurred_at) into started from public.crm_outreach_events where lead_id=new.lead_id and event_type='outreach' and voided_at is null;
+  if started is null or now() >= started + interval '14 days'
+    or exists(select 1 from public.crm_outreach_events where lead_id=new.lead_id and voided_at is null and sequence_step=7)
+    or exists(select 1 from public.crm_outreach_events where lead_id=new.lead_id and voided_at is null and event_type in ('meeting_booked','response_received','sequence_stopped'))
+    or exists(select 1 from public.leads where id=new.lead_id and status in ('Won','Lost'))
+    then raise exception using errcode='P0001',message='SEQUENCE_CLOSED'; end if;
+  if exists(select 1 from public.crm_outreach_events where lead_id=new.lead_id and sequence_step=new.sequence_step and voided_at is null)
+    then raise exception using errcode='23505',message='FOLLOW_UP_ALREADY_LOGGED'; end if;
+  select min(day) into next_step from unnest(array[1,3,7]) day
+    where not exists(select 1 from public.crm_outreach_events where lead_id=new.lead_id and sequence_step=day and voided_at is null);
+  if new.sequence_step <> next_step or now() < started + make_interval(days=>new.sequence_step::integer)
+    then raise exception using errcode='P0001',message='FOLLOW_UP_NOT_DUE'; end if;
+  return new;
 end;
 $function$
 ;
@@ -667,31 +692,6 @@ AS $function$
       ) h),'[]'::jsonb)
     )) from grouped g left join active b on b.lead_id=g.lead_id and b.event_type='meeting_booked'),'[]'::jsonb)
   );
-$function$
-;
-CREATE OR REPLACE FUNCTION public.crm_validate_outreach_sequence()
- RETURNS trigger
- LANGUAGE plpgsql
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-declare started timestamptz; next_step integer;
-begin
-  perform pg_advisory_xact_lock(hashtextextended(new.lead_id::text,0));
-  if new.sequence_step is null or exists(select 1 from public.crm_outreach_events where id=new.id) then return new; end if;
-  select min(occurred_at) into started from public.crm_outreach_events where lead_id=new.lead_id and event_type='outreach' and voided_at is null;
-  if started is null or now() >= started + interval '14 days'
-    or exists(select 1 from public.crm_outreach_events where lead_id=new.lead_id and voided_at is null and sequence_step=7)
-    or exists(select 1 from public.crm_outreach_events where lead_id=new.lead_id and voided_at is null and event_type in ('meeting_booked','response_received','sequence_stopped'))
-    or exists(select 1 from public.leads where id=new.lead_id and status in ('Won','Lost'))
-    then raise exception using errcode='P0001',message='SEQUENCE_CLOSED'; end if;
-  if exists(select 1 from public.crm_outreach_events where lead_id=new.lead_id and sequence_step=new.sequence_step and voided_at is null)
-    then raise exception using errcode='23505',message='FOLLOW_UP_ALREADY_LOGGED'; end if;
-  select min(day) into next_step from unnest(array[1,3,7]) day
-    where not exists(select 1 from public.crm_outreach_events where lead_id=new.lead_id and sequence_step=day and voided_at is null);
-  if new.sequence_step <> next_step or now() < started + make_interval(days=>new.sequence_step::integer)
-    then raise exception using errcode='P0001',message='FOLLOW_UP_NOT_DUE'; end if;
-  return new;
-end;
 $function$
 ;
 CREATE TRIGGER update_orders_updated_at BEFORE UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();

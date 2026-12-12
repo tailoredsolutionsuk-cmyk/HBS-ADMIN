@@ -1,6 +1,6 @@
 {
   "source": "attzqiigxybufiglhalt",
-  "exportedAt": "2026-12-12T06:50:04.741268+00:00",
+  "exportedAt": "2026-12-12T07:56:34.636011+00:00",
   "tables": [
     {
       "name": "admin_assistant_conversations",
@@ -214,7 +214,7 @@
     },
     {
       "name": "page_views",
-      "rows": 678,
+      "rows": 680,
       "rls": true
     },
     {
@@ -284,18 +284,18 @@
     }
   ],
   "functions": [
-    "update_updated_at_column",
-    "convert_lead_to_client",
-    "builder_snapshot",
     "builder_rate_limit",
+    "onboarding_mutate",
+    "update_updated_at_column",
+    "builder_snapshot",
+    "convert_lead_to_client",
     "builder_claim_job",
     "builder_count_view",
     "client_portal_rate_limit",
     "protect_client_portal_access",
-    "onboarding_mutate",
     "record_client_portal_login",
-    "crm_outreach_dashboard",
-    "crm_validate_outreach_sequence"
+    "crm_validate_outreach_sequence",
+    "crm_outreach_dashboard"
   ],
   "identities": 3
 }
