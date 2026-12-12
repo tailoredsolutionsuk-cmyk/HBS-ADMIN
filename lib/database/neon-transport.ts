@@ -1,4 +1,4 @@
-import { neon, types } from '@neondatabase/serverless';
+import { neon } from '@neondatabase/serverless';
 import { compileRequest, databaseResponse } from './neon-query.ts';
 import manifest from '../../db/neon/migration-manifest.json' with { type: 'json' };
 
@@ -23,8 +23,6 @@ export function createNeonTransport(context: Context): typeof fetch {
       const headers = new Headers(init?.headers);
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       const plan = compileRequest(url,method,headers,body,tables,functions);
-      // PostgREST returns SQL DATE as YYYY-MM-DD. The driver's default Date
-      // conversion produces a timestamp, breaking consumers that add a time.
       const sql = neon(connection);
       const identity = context.service ? null : await context.identity();
       if (identity && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identity.sub)) throw new Error('AUTH_REQUIRED');
@@ -35,9 +33,12 @@ export function createNeonTransport(context: Context): typeof fetch {
       queries.push(sql.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(claims)]));
       if (identity) queries.push(sql.query("select set_config('role','authenticated',true)",[]));
       if (plan.count && method!=='HEAD') queries.push(sql.query(plan.count.text,plan.count.values));
-      queries.push(sql.query(plan.statement.text,plan.statement.values));
-      const result = await sql.transaction(queries,{types:{getTypeParser:(oid,format)=>oid===1082 ? (value:string)=>value : types.getTypeParser(oid,format)}});
-      const rows = result.at(-1) as Record<string,unknown>[];
+      // Let Postgres encode rows exactly as JSON APIs do: SQL DATE stays
+      // YYYY-MM-DD and numeric values retain their JSON types. Driver Date
+      // conversion otherwise turns dates into timestamps and breaks CRM forms.
+      queries.push(sql.query(`with response as (${plan.statement.text}) select to_jsonb(response) as record from response`,plan.statement.values));
+      const result = await sql.transaction(queries);
+      const rows = (result.at(-1) as {record:Record<string,unknown>}[]).map(row=>row.record);
       const count = method==='HEAD' ? Number(rows[0]?.count || 0) : plan.count ? Number((result.at(-2) as {count:number}[])[0]?.count || 0) : undefined;
       return databaseResponse(plan,method==='HEAD'?[]:rows,count);
     } catch (error) {
